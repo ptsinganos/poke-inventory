@@ -19,6 +19,8 @@ correctness over premature optimization.
 
 ## Phase 1 --- Project foundation and CI
 
+**Status:** Complete (2026-12-30). See the [validation results](2026-12-30-project-foundation-and-ci/validation-results.md).
+
 **Objective:** Establish a maintainable multi-module Android project and
 automated quality checks.
 
