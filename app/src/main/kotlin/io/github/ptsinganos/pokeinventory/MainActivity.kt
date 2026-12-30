@@ -34,5 +34,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-private fun   formattingProbe() = Unit
