@@ -47,6 +47,15 @@ All feature development must follow this lifecycle:
 
 Do not start implementation when essential requirements or acceptance criteria are ambiguous.
 
+## Android Development
+
+For Android-related tasks:
+
+- Use the android-cli skill when applicable.
+- Follow its documented workflows and conventions.
+- Prefer Android CLI operations over manually reproducing functionality provided by the CLI.
+- Consult the skill documentation before performing Android-specific project configuration or operations.
+
 ## Specification Compliance
 
 - Specifications are authoritative.
