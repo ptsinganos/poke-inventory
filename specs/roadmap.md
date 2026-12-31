@@ -54,6 +54,8 @@ automated quality checks.
 
 ## Phase 2 --- Domain model and local persistence
 
+**Status:** Complete (2026-12-31). See the [validation results](2026-12-31-domain-model-and-local-persistence/validation-results.md).
+
 **Objective:** Implement the core inventory model and reliable local
 storage before adding scanning.
 
