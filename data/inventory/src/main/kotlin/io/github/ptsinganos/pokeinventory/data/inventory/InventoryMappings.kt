@@ -3,12 +3,14 @@ package io.github.ptsinganos.pokeinventory.data.inventory
 import io.github.ptsinganos.pokeinventory.database.HoldingEntity
 import io.github.ptsinganos.pokeinventory.database.OwnedHoldingEntity
 import io.github.ptsinganos.pokeinventory.database.PrintingEntity
+import io.github.ptsinganos.pokeinventory.database.PrintingWithCard
 import io.github.ptsinganos.pokeinventory.domain.Card
 import io.github.ptsinganos.pokeinventory.domain.CardId
 import io.github.ptsinganos.pokeinventory.domain.Condition
 import io.github.ptsinganos.pokeinventory.domain.HoldingKey
 import io.github.ptsinganos.pokeinventory.domain.InventoryHolding
 import io.github.ptsinganos.pokeinventory.domain.Language
+import io.github.ptsinganos.pokeinventory.domain.LocalPrinting
 import io.github.ptsinganos.pokeinventory.domain.OwnedPrinting
 import io.github.ptsinganos.pokeinventory.domain.Printing
 import io.github.ptsinganos.pokeinventory.domain.PrintingDetails
@@ -52,3 +54,6 @@ internal fun OwnedHoldingEntity.toDomain(): OwnedPrinting = OwnedPrinting(
     printing.printing.toDomain(),
     holding.toDomain()
 )
+
+internal fun PrintingWithCard.toDomain(): LocalPrinting =
+    LocalPrinting(Card(CardId(card.id), card.name), printing.toDomain())

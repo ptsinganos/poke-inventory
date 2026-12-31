@@ -7,5 +7,6 @@ kotlin {
 }
 
 dependencies {
+    api(libs.coroutines.core)
     testImplementation(libs.junit)
 }

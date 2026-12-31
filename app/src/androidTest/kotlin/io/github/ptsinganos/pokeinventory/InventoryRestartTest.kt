@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.EntryPoints
 import io.github.ptsinganos.pokeinventory.domain.Condition
+import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferences
 import io.github.ptsinganos.pokeinventory.domain.InventoryResult
 import io.github.ptsinganos.pokeinventory.domain.Language
@@ -34,14 +35,15 @@ class InventoryRestartTest {
             PrintingDetails("Restart Test", "1", pair.language, setOf(Variant.HOLO, Variant.PROMO))
 
         if (stage == "write") {
-            check(
-                inventory.create(
-                    requireNotNull(fixture),
-                    details,
-                    pair.condition,
-                    7
-                ) is InventoryResult.Saved
-            )
+            val created = inventory.create(
+                requireNotNull(fixture),
+                details,
+                pair.condition,
+                7
+            ) as InventoryResult.Saved
+            val deleted = created.holding.key.copy(condition = Condition.DMG)
+            check(inventory.add(deleted, 2) is InventoryResult.Saved)
+            check(entryPoint.deletionUndo().delete(deleted) is DeletionUndo.Deletion.Offered)
             val previousPair = EntryPreferences(Language.ENGLISH, Condition.NM)
             preferences.save(previousPair)
             assertEquals(previousPair, preferences.read())
