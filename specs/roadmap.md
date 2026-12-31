@@ -91,6 +91,8 @@ storage before adding scanning.
 
 ## Phase 3 --- Manual inventory management
 
+**Status:** Complete (2026-12-31). See the [validation results](2026-12-31-manual-inventory-management/validation-results.md).
+
 **Objective:** Deliver a usable collection workflow without depending on
 the camera or catalogue API.
 
