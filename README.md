@@ -1,8 +1,9 @@
 # PokeInventory
 
-A local-first Android app for managing a Pokémon TCG collection. The Phase 1
-build launches a single Compose screen; it does not request permissions or
-need a network connection at runtime.
+A local-first Android app for managing a Pokémon TCG collection. The current
+build launches a single Compose screen and persists inventory through local
+repositories. It does not request runtime permissions or need a network
+connection at runtime.
 
 ## Build from a clean checkout
 
@@ -30,7 +31,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 The wrapper pins Gradle 9.9.4. The [version catalog](gradle/libs.versions.toml)
 pins AGP 9.5.3, Kotlin and its Compose compiler 2.4.21, Compose BOM 2026.12.00,
-Hilt 2.61, KSP 2.3.16, Spotless 8.12.0, and ktlint 1.8.0. The minimum SDK
+Hilt 2.61, KSP 2.3.16, Room 2.8.4, Spotless 8.12.0, and ktlint 1.8.0. The minimum SDK
 is API 29; the compile SDK is Android 17 QPR2 (37.2). The target SDK is API 36,
 the [Google Play requirement for new apps and updates as of August 2026](https://developer.android.com/google/play/requirements/target-sdk).
 Recheck that policy before release.
@@ -39,15 +40,17 @@ Recheck that policy before release.
 
 | Module | Responsibility | Allowed production project dependencies |
 | --- | --- | --- |
-| `:app` | Android launcher, Compose shell, Hilt composition root | `:feature`, `:data` as needed |
+| `:app` | Android launcher, Compose shell, Hilt composition root | `:domain`, concrete data and infrastructure, and future features |
 | `:domain` | Pure Kotlin business rules and contracts | None |
 | `:core:common` | Shared non-domain primitives | None |
-| `:data` | Future repository implementations | `:domain`, `:core:common` |
-| `:feature` | Future presentation code | `:domain`, never `:data` |
+| `:core:database` | Room database, DAOs, entities, and schema history | None |
+| `:data:inventory` | Inventory and preference repositories, domain mappings | `:domain`, `:core:database` |
+| `:data` | JVM scaffold retained for the existing build checks | None |
+| `:feature` | Future presentation code | `:domain`, never concrete data implementations |
 | `:testing` | Shared test fixtures and utilities | None in Phase 1; consume only from test configurations |
 
-Phase 1 has no inter-module dependencies. The JVM modules are scaffolds;
-Android-specific feature and data configuration can wait until needed.
+For device tests and the process-restart smoke test, see the
+[Phase 2 validation record](specs/2026-12-31-domain-model-and-local-persistence/validation-results.md).
 
 ## Contributing and CI
 
