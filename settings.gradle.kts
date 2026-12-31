@@ -15,4 +15,12 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PokeInventory"
-include(":app", ":domain", ":core:common", ":data", ":feature", ":testing")
+include(
+    ":app",
+    ":domain",
+    ":core:common",
+    ":core:database",
+    ":data:inventory",
+    ":feature",
+    ":testing"
+)

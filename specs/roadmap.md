@@ -54,6 +54,8 @@ automated quality checks.
 
 ## Phase 2 --- Domain model and local persistence
 
+**Status:** Complete (2026-12-31). See the [validation results](2026-12-31-domain-model-and-local-persistence/validation-results.md).
+
 **Objective:** Implement the core inventory model and reliable local
 storage before adding scanning.
 
@@ -108,6 +110,10 @@ the camera or catalogue API.
     inspect and manage entries.
 9.  Add tests for manual creation, editing, deletion, undo, and separate
     condition holdings.
+10. When an identity edit targets an existing holding, offer an explicit
+    merge. Show the destination and resulting quantity before confirmation.
+    Apply the merge atomically on confirmation; leave both holdings
+    unchanged on cancellation or failure.
 
 ### Completion criteria
 
@@ -115,6 +121,8 @@ the camera or catalogue API.
     permission or network connectivity.
 -   Manual records can remain provisional/unverified.
 -   Deletion can be undone within the supported window.
+-   Identity edits never silently merge holdings. A confirmed merge
+    preserves the total number of copies.
 -   Collection data remains correct after restart.
 -   The main manual inventory journey is covered by high-value tests.
 
