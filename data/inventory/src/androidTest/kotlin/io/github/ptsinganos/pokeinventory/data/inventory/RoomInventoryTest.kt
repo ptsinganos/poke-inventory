@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ptsinganos.pokeinventory.database.InventoryDatabase
 import io.github.ptsinganos.pokeinventory.domain.Condition
+import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferences
 import io.github.ptsinganos.pokeinventory.domain.HoldingKey
 import io.github.ptsinganos.pokeinventory.domain.IdentityDestination
@@ -133,7 +134,7 @@ class RoomInventoryTest {
     @Test
     fun failedHoldingInsertRollsBackCardAndPrinting() = runBlocking(Dispatchers.IO) {
         val sqlite = database.openHelper.writableDatabase
-        val tables = listOf("cards", "printings", "holdings")
+        val tables = listOf("cards", "printings", "holdings", "preferences")
         val counts = tables.associateWith { table ->
             sqlite.query("SELECT COUNT(*) FROM `$table`").use { cursor ->
                 cursor.moveToFirst()
@@ -158,6 +159,106 @@ class RoomInventoryTest {
     }
 
     @Test
+    fun mergeRequiresCurrentConfirmationAndUsesOnlyPersistedQuantities() = runBlocking {
+        val source = saved(operations.create("Charizard", details, Condition.NM, 4))
+        val destination = source.copy(condition = Condition.LP)
+        saved(operations.addManual(destination, 2))
+        val initial = quantities()
+
+        val collision = operations.editIdentity(source, IdentityDestination.Existing(destination))
+        assertEquals(destination, (collision as InventoryResult.Collision).destination.key)
+        val unconfirmed = preview(source, destination)
+        assertEquals(6, unconfirmed.total.value)
+        assertEquals(initial, quantities()) // Dismissing a read-only proposal needs no write.
+
+        saved(operations.setQuantity(destination, 3))
+        assertEquals(InventoryResult.StaleMerge, operations.confirmMerge(unconfirmed))
+        assertEquals(mapOf(source to 4, destination to 3), quantities())
+
+        val fresh = preview(source, destination)
+        assertEquals(7, fresh.total.value)
+        assertEquals(destination, saved(operations.confirmMerge(fresh)))
+        assertEquals(mapOf(destination to 7), quantities())
+    }
+
+    @Test
+    fun overflowAndFailedMergeDeleteLeaveBothRowsUnchanged() = runBlocking(Dispatchers.IO) {
+        val source = saved(operations.create("Charizard", details, Condition.NM, Int.MAX_VALUE))
+        val destination = source.copy(condition = Condition.LP)
+        saved(operations.add(destination, 1))
+        assertEquals(InventoryResult.Overflow, operations.previewMerge(source, destination))
+        assertEquals(mapOf(source to Int.MAX_VALUE, destination to 1), quantities())
+
+        saved(operations.setQuantity(source, 4))
+        val proposal = preview(source, destination)
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER reject_merge_delete BEFORE DELETE ON holdings BEGIN
+               SELECT RAISE(ABORT, 'test delete failure'); END"""
+        )
+        try {
+            operations.confirmMerge(proposal)
+            fail("Expected deletion failure after destination update")
+        } catch (_: SQLiteConstraintException) {
+            assertEquals(mapOf(source to 4, destination to 1), quantities())
+        }
+    }
+
+    @Test
+    fun existingPrintingEditUsesExplicitCompatibleIdEvenWithoutOwnedCopies() = runBlocking {
+        val source = saved(operations.create("Charizard", details, Condition.NM, 4))
+        val remaining = source.copy(condition = Condition.LP)
+        saved(operations.add(remaining, 2))
+        val targetDetails = details.copy(
+            language = Language.JAPANESE,
+            variants = setOf(Variant.PPS)
+        )
+        val compatible = saved(
+            operations.editIdentity(
+                source,
+                IdentityDestination.NewPrinting(targetDetails, Condition.NM)
+            )
+        )
+        operations.delete(compatible)
+        val sameText = saved(operations.create("Charizard", targetDetails, Condition.MP, 9))
+
+        assertEquals(
+            InventoryResult.InvalidDetails,
+            operations.editIdentity(remaining, IdentityDestination.Existing(sameText))
+        )
+        assertEquals(mapOf(remaining to 2, sameText to 9), quantities())
+        assertEquals(
+            targetDetails,
+            operations.localPrintings().single {
+                it.printing.id == compatible.printingId
+            }.printing.details
+        )
+        assertEquals(
+            compatible,
+            saved(operations.editIdentity(remaining, IdentityDestination.Existing(compatible)))
+        )
+        assertEquals(mapOf(compatible to 2, sameText to 9), quantities())
+    }
+
+    @Test
+    fun undoRestoresExactIdentityAndDoesNotReplaceAnOccupiedDestination() = runBlocking {
+        val key = saved(operations.create("Charizard", details, Condition.NM, 4))
+        val undo = DeletionUndo(RoomInventoryRepository(database)) { 0L }
+        val original = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
+        assertEquals(emptyMap<HoldingKey, Int>(), quantities())
+        assertEquals(key, saved(undo.restore(original)))
+        assertEquals(mapOf(key to 4), quantities())
+
+        val occupied = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
+        saved(operations.add(key, 7))
+        assertEquals(
+            InventoryResult.Collision(operations.read().single().holding),
+            undo.restore(occupied)
+        )
+        assertEquals(InventoryResult.UndoUnavailable, undo.restore(occupied))
+        assertEquals(mapOf(key to 7), quantities())
+    }
+
+    @Test
     fun fileBackedInventoryAndPreferencePairSurviveReopen() = runBlocking {
         val name = "inventory-test-${UUID.randomUUID()}.db"
         fun builder() = Room.databaseBuilder(context, InventoryDatabase::class.java, name).build()
@@ -169,13 +270,26 @@ class RoomInventoryTest {
             val pair = EntryPreferences(Language.JAPANESE, Condition.DMG)
             preferences.save(EntryPreferences(Language.ENGLISH, Condition.NM))
             preferences.save(pair)
-            saved(InventoryOperations(inventory).create("Charizard", details, Condition.NM, 3))
+            val useCases = InventoryOperations(inventory)
+            val retained = saved(useCases.create("Charizard", details, Condition.NM, 3))
+            val deleted = retained.copy(condition = Condition.LP)
+            saved(useCases.add(deleted, 2))
+            val undo = DeletionUndo(inventory) { 0L }
+            check(undo.delete(deleted) is DeletionUndo.Deletion.Offered)
+            assertEquals(EntryPreferences(Language.ENGLISH, Condition.NM), preferences.read())
+            preferences.save(pair)
             val records = inventory.read()
             first.close()
 
             val reopened = builder()
             try {
-                assertEquals(records, RoomInventoryRepository(reopened).read())
+                val inventoryReopened = RoomInventoryRepository(reopened)
+                assertEquals(records, inventoryReopened.read())
+                assertEquals(retained, inventoryReopened.read().single().holding.key)
+                assertEquals(
+                    Verification.PENDING,
+                    inventoryReopened.read().single().printing.verification
+                )
                 assertEquals(pair, RoomEntryPreferencesRepository(reopened).read())
             } finally {
                 reopened.close()
@@ -194,4 +308,7 @@ class RoomInventoryTest {
 
     private fun saved(result: InventoryResult): HoldingKey =
         (result as InventoryResult.Saved).holding.key
+
+    private suspend fun preview(source: HoldingKey, destination: HoldingKey) =
+        (operations.previewMerge(source, destination) as InventoryResult.MergeRequired).preview
 }

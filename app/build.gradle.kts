@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":core:database"))
     implementation(project(":data:inventory"))
+    implementation(project(":feature"))
     implementation(libs.room.runtime)
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
@@ -45,4 +46,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.coroutines.android)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }

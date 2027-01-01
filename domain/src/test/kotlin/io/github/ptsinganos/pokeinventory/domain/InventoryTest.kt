@@ -3,6 +3,7 @@ package io.github.ptsinganos.pokeinventory.domain
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlinx.coroutines.flow.Flow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -83,6 +84,92 @@ class InventoryTest {
                 assertEquals(InventoryResult.InvalidQuantity, operations.setQuantity(key, quantity))
             }
         }
+    }
+
+    @Test
+    fun blankRequiredFieldsAreRejectedBeforeCallingTheRepository() = runImmediately {
+        val operations = InventoryOperations(NoCallsRepository)
+        for ((name, fields) in listOf(
+            " " to details,
+            "Charizard" to details.copy(set = "\t"),
+            "Charizard" to details.copy(collectorNumber = "\n")
+        )) {
+            assertEquals(
+                InventoryResult.InvalidDetails,
+                operations.create(name, fields, key.condition, 1)
+            )
+        }
+    }
+
+    @Test
+    fun mergePreviewUsesSavedCopiesAndIdentifiesTheDestination() {
+        val printing = Printing(key.printingId, CardId("card-1"), details)
+        val source = OwnedPrinting(
+            Card(printing.cardId, "Charizard"),
+            printing,
+            InventoryHolding(key, Quantity(3))
+        )
+        val destination = source.copy(
+            holding = InventoryHolding(key.copy(condition = Condition.HP), Quantity(8))
+        )
+        assertEquals(
+            InventoryResult.MergeRequired(MergePreview(source, destination, Quantity(11))),
+            MergePreview.calculate(source, destination)
+        )
+        assertEquals(
+            InventoryResult.Overflow,
+            MergePreview.calculate(
+                source,
+                destination.copy(
+                    holding = destination.holding.copy(
+                        quantity = Quantity(Int.MAX_VALUE)
+                    )
+                )
+            )
+        )
+        val unrelated = printing.copy(cardId = CardId("unrelated"), id = PrintingId("unrelated"))
+        assertEquals(
+            InventoryResult.InvalidDetails,
+            MergePreview.calculate(
+                source,
+                destination.copy(
+                    card = Card(unrelated.cardId, source.card.name),
+                    printing = unrelated,
+                    holding = destination.holding.copy(key = HoldingKey(unrelated.id, Condition.HP))
+                )
+            )
+        )
+    }
+
+    @Test
+    fun undoRestoresOnceBeforeDeadlineAndRejectsAtDeadline() = runImmediately {
+        var now = 100L
+        var restores = 0
+        val deleted = InventoryHolding(key, Quantity(7))
+        val repository = object : InventoryRepository by NoCallsRepository {
+            override suspend fun deleteForUndo(key: HoldingKey): InventoryResult {
+                assertEquals(deleted.key, key)
+                return InventoryResult.DeletedWithSnapshot(deleted)
+            }
+
+            override suspend fun restore(holding: InventoryHolding): InventoryResult {
+                assertEquals(deleted, holding)
+                restores++
+                return InventoryResult.Saved(holding)
+            }
+        }
+        val undo = DeletionUndo(repository) { now }
+        val first = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
+        val second = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
+        assertEquals(10_100L, first.deadlineMillis)
+        now = first.deadlineMillis - 1
+        assertEquals(1L, undo.remainingMillis(first))
+        assertEquals(InventoryResult.Saved(deleted), undo.restore(first))
+        assertEquals(InventoryResult.UndoUnavailable, undo.restore(first))
+        now++
+        assertEquals(0L, undo.remainingMillis(second))
+        assertEquals(InventoryResult.UndoUnavailable, undo.restore(second))
+        assertEquals(1, restores)
     }
 
     @Test
@@ -171,6 +258,27 @@ class InventoryTest {
         ): InventoryResult = unexpected("editIdentity")
 
         override suspend fun delete(key: HoldingKey): InventoryResult = unexpected("delete")
+
+        override fun observe(): Flow<List<OwnedPrinting>> = unexpected("observe")
+
+        override suspend fun localPrintings(): List<LocalPrinting> = unexpected("localPrintings")
+
+        override suspend fun addManual(key: HoldingKey, quantity: Quantity): InventoryResult =
+            unexpected("addManual")
+
+        override suspend fun previewMerge(
+            source: HoldingKey,
+            destination: HoldingKey
+        ): InventoryResult = unexpected("previewMerge")
+
+        override suspend fun confirmMerge(preview: MergePreview): InventoryResult =
+            unexpected("confirmMerge")
+
+        override suspend fun deleteForUndo(key: HoldingKey): InventoryResult =
+            unexpected("deleteForUndo")
+
+        override suspend fun restore(holding: InventoryHolding): InventoryResult =
+            unexpected("restore")
 
         private fun unexpected(operation: String): Nothing =
             throw AssertionError("Invalid input reached InventoryRepository.$operation")

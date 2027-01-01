@@ -2,6 +2,7 @@ package io.github.ptsinganos.pokeinventory.domain
 
 import java.util.Collections
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 
 @JvmInline
 value class CardId(val value: String) {
@@ -80,6 +81,12 @@ data class InventoryHolding(val key: HoldingKey, val quantity: Quantity)
 
 data class OwnedPrinting(val card: Card, val printing: Printing, val holding: InventoryHolding)
 
+data class LocalPrinting(val card: Card, val printing: Printing) {
+    fun isCompatibleWith(source: Printing): Boolean = printing.cardId == source.cardId &&
+        printing.details.set == source.details.set &&
+        printing.details.collectorNumber == source.details.collectorNumber
+}
+
 sealed interface IdentityDestination {
     data class Existing(val key: HoldingKey) : IdentityDestination
 
@@ -95,6 +102,8 @@ sealed interface InventoryResult {
 
     data object InvalidQuantity : InventoryResult
 
+    data object InvalidDetails : InventoryResult
+
     data object Overflow : InventoryResult
 
     data object MissingHolding : InventoryResult
@@ -102,6 +111,14 @@ sealed interface InventoryResult {
     data object MissingPrinting : InventoryResult
 
     data class Collision(val destination: InventoryHolding) : InventoryResult
+
+    data class MergeRequired(val preview: MergePreview) : InventoryResult
+
+    data object StaleMerge : InventoryResult
+
+    data class DeletedWithSnapshot(val holding: InventoryHolding) : InventoryResult
+
+    data object UndoUnavailable : InventoryResult
 }
 
 interface InventoryRepository {
@@ -118,12 +135,27 @@ interface InventoryRepository {
 
     suspend fun read(): List<OwnedPrinting>
 
+    fun observe(): Flow<List<OwnedPrinting>>
+
+    suspend fun localPrintings(): List<LocalPrinting>
+
+    /** Add manually to a printing chosen by stable ID, remembering entry preferences on success. */
+    suspend fun addManual(key: HoldingKey, quantity: Quantity): InventoryResult
+
     suspend fun setQuantity(key: HoldingKey, quantity: Quantity): InventoryResult
 
     /** Moves one holding without changing quantity or modifying either printing's metadata. */
     suspend fun editIdentity(source: HoldingKey, destination: IdentityDestination): InventoryResult
 
     suspend fun delete(key: HoldingKey): InventoryResult
+
+    suspend fun previewMerge(source: HoldingKey, destination: HoldingKey): InventoryResult
+
+    suspend fun confirmMerge(preview: MergePreview): InventoryResult
+
+    suspend fun deleteForUndo(key: HoldingKey): InventoryResult
+
+    suspend fun restore(holding: InventoryHolding): InventoryResult
 }
 
 data class EntryPreferences(val language: Language, val condition: Condition)
@@ -142,13 +174,33 @@ class InventoryOperations(private val repository: InventoryRepository) {
         details: PrintingDetails,
         condition: Condition,
         quantity: Int
-    ): InventoryResult =
-        withQuantity(quantity) { repository.create(cardName, details, condition, it) }
+    ): InventoryResult = withQuantity(quantity) {
+        if (cardName.isBlank() || details.set.isBlank() || details.collectorNumber.isBlank()) {
+            InventoryResult.InvalidDetails
+        } else {
+            repository.create(
+                cardName.trim(),
+                details.copy(
+                    set = details.set.trim(),
+                    collectorNumber = details.collectorNumber.trim()
+                ),
+                condition,
+                it
+            )
+        }
+    }
+
+    suspend fun addManual(key: HoldingKey, quantity: Int): InventoryResult =
+        withQuantity(quantity) { repository.addManual(key, it) }
 
     suspend fun add(key: HoldingKey, quantity: Int): InventoryResult =
         withQuantity(quantity) { repository.add(key, it) }
 
     suspend fun read(): List<OwnedPrinting> = repository.read()
+
+    fun observe(): Flow<List<OwnedPrinting>> = repository.observe()
+
+    suspend fun localPrintings(): List<LocalPrinting> = repository.localPrintings()
 
     suspend fun setQuantity(key: HoldingKey, quantity: Int): InventoryResult =
         withQuantity(quantity) { repository.setQuantity(key, it) }
@@ -159,6 +211,12 @@ class InventoryOperations(private val repository: InventoryRepository) {
     ): InventoryResult = repository.editIdentity(source, destination)
 
     suspend fun delete(key: HoldingKey): InventoryResult = repository.delete(key)
+
+    suspend fun previewMerge(source: HoldingKey, destination: HoldingKey): InventoryResult =
+        repository.previewMerge(source, destination)
+
+    suspend fun confirmMerge(preview: MergePreview): InventoryResult =
+        repository.confirmMerge(preview)
 
     private suspend inline fun withQuantity(
         value: Int,

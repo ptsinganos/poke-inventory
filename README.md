@@ -1,9 +1,10 @@
 # PokeInventory
 
 A local-first Android app for managing a Pokémon TCG collection. The current
-build launches a single Compose screen and persists inventory through local
-repositories. It does not request runtime permissions or need a network
-connection at runtime.
+build supports manual inventory management in a Compose collection list.
+Create a provisional printing or add copies to an explicitly selected local
+printing, edit holdings, confirm merges, and undo deletion for ten seconds.
+Inventory is stored in Room and does not require network or camera access.
 
 ## Build from a clean checkout
 
@@ -40,17 +41,17 @@ Recheck that policy before release.
 
 | Module | Responsibility | Allowed production project dependencies |
 | --- | --- | --- |
-| `:app` | Android launcher, Compose shell, Hilt composition root | `:domain`, concrete data and infrastructure, and future features |
+| `:app` | Android launcher, Compose shell, Hilt composition root | `:domain`, concrete data and infrastructure, and `:feature` |
 | `:domain` | Pure Kotlin business rules and contracts | None |
 | `:core:common` | Shared non-domain primitives | None |
 | `:core:database` | Room database, DAOs, entities, and schema history | None |
 | `:data:inventory` | Inventory and preference repositories, domain mappings | `:domain`, `:core:database` |
 | `:data` | JVM scaffold retained for the existing build checks | None |
-| `:feature` | Future presentation code | `:domain`, never concrete data implementations |
+| `:feature` | Collection and manual inventory presentation | `:domain`, never concrete data implementations |
 | `:testing` | Shared test fixtures and utilities | None in Phase 1; consume only from test configurations |
 
 For device tests and the process-restart smoke test, see the
-[Phase 2 validation record](specs/2026-12-31-domain-model-and-local-persistence/validation-results.md).
+[manual inventory validation record](specs/2026-12-31-manual-inventory-management/validation-results.md).
 
 ## Contributing and CI
 

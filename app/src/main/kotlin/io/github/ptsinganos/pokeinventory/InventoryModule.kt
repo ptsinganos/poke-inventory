@@ -1,6 +1,7 @@
 package io.github.ptsinganos.pokeinventory
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.room.Room
 import dagger.Module
 import dagger.Provides
@@ -10,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.ptsinganos.pokeinventory.data.inventory.RoomEntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.data.inventory.RoomInventoryRepository
 import io.github.ptsinganos.pokeinventory.database.InventoryDatabase
+import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.domain.InventoryOperations
 import io.github.ptsinganos.pokeinventory.domain.InventoryRepository
@@ -34,4 +36,8 @@ object InventoryModule {
     @Provides
     fun operations(repository: InventoryRepository): InventoryOperations =
         InventoryOperations(repository)
+
+    @Provides
+    fun deletionUndo(repository: InventoryRepository): DeletionUndo =
+        DeletionUndo(repository, SystemClock::elapsedRealtime)
 }
