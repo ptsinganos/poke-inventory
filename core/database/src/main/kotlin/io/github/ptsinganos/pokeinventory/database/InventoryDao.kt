@@ -60,4 +60,10 @@ interface InventoryDao {
 
     @Upsert
     suspend fun savePreferences(preferences: PreferencesEntity)
+
+    @Query("SELECT * FROM collection_layout WHERE id = 1")
+    suspend fun collectionLayout(): CollectionLayoutEntity?
+
+    @Upsert
+    suspend fun saveCollectionLayout(layout: CollectionLayoutEntity)
 }

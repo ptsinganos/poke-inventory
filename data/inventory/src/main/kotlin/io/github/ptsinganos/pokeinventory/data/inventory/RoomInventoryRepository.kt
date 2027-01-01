@@ -69,8 +69,8 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
 
     override suspend fun setQuantity(key: HoldingKey, quantity: Quantity): InventoryResult =
         database.withTransaction {
-            if (find(key) == null) return@withTransaction InventoryResult.MissingHolding
-            replaceQuantity(key, quantity)
+            val holding = find(key) ?: return@withTransaction InventoryResult.MissingHolding
+            replaceQuantity(holding, quantity)
         }
 
     override suspend fun editIdentity(
@@ -107,7 +107,7 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
                 HoldingKey(printing.id, destination.condition)
             }
         }
-        val result = insert(target, holding.quantity)
+        val result = insert(holding.copy(key = target))
         dao.deleteHolding(source.printingId.value, source.condition.name)
         result
     }
@@ -125,7 +125,7 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
             if (current !is InventoryResult.MergeRequired || current.preview != preview) {
                 return@withTransaction InventoryResult.StaleMerge
             }
-            val result = replaceQuantity(target, current.preview.total)
+            val result = replaceQuantity(current.preview.destination.holding, current.preview.total)
             dao.deleteHolding(source.printingId.value, source.condition.name)
             result
         }
@@ -150,7 +150,7 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
             if (dao.printing(key.printingId.value) == null) {
                 return@withTransaction InventoryResult.MissingPrinting
             }
-            insert(key, holding.quantity)
+            insert(holding)
         }
 
     private suspend fun calculateMerge(
@@ -172,7 +172,7 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
             return insert(key, quantity)
         }
         val total = existing.quantity.plusOrNull(quantity) ?: return InventoryResult.Overflow
-        return replaceQuantity(key, total)
+        return replaceQuantity(existing, total)
     }
 
     private suspend fun remember(language: Language, condition: Condition) {
@@ -182,17 +182,20 @@ class RoomInventoryRepository(private val database: InventoryDatabase) : Invento
     private suspend fun find(key: HoldingKey): InventoryHolding? =
         dao.holding(key.printingId.value, key.condition.name)?.toDomain()
 
-    private suspend fun insert(key: HoldingKey, quantity: Quantity): InventoryResult.Saved {
-        val holding = InventoryHolding(key, quantity)
+    private suspend fun insert(key: HoldingKey, quantity: Quantity): InventoryResult.Saved =
+        insert(InventoryHolding(key, quantity, System.currentTimeMillis()))
+
+    private suspend fun insert(holding: InventoryHolding): InventoryResult.Saved {
         dao.insertHolding(holding.toEntity())
         return InventoryResult.Saved(holding)
     }
 
     private suspend fun replaceQuantity(
-        key: HoldingKey,
+        holding: InventoryHolding,
         quantity: Quantity
     ): InventoryResult.Saved {
+        val key = holding.key
         dao.updateQuantity(key.printingId.value, key.condition.name, quantity.value)
-        return InventoryResult.Saved(InventoryHolding(key, quantity))
+        return InventoryResult.Saved(holding.copy(quantity = quantity))
     }
 }

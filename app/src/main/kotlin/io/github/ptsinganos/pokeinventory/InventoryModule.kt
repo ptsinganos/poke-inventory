@@ -8,9 +8,11 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.ptsinganos.pokeinventory.data.inventory.RoomCollectionLayoutRepository
 import io.github.ptsinganos.pokeinventory.data.inventory.RoomEntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.data.inventory.RoomInventoryRepository
 import io.github.ptsinganos.pokeinventory.database.InventoryDatabase
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayoutRepository
 import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.domain.InventoryOperations
@@ -32,6 +34,10 @@ object InventoryModule {
     @Provides
     fun preferences(database: InventoryDatabase): EntryPreferencesRepository =
         RoomEntryPreferencesRepository(database)
+
+    @Provides
+    fun layouts(database: InventoryDatabase): CollectionLayoutRepository =
+        RoomCollectionLayoutRepository(database)
 
     @Provides
     fun operations(repository: InventoryRepository): InventoryOperations =

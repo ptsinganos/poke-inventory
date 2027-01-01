@@ -77,7 +77,12 @@ value class Quantity(val value: Int) {
         if (other.value > Int.MAX_VALUE - value) null else Quantity(value + other.value)
 }
 
-data class InventoryHolding(val key: HoldingKey, val quantity: Quantity)
+/** A null creation time indicates a holding whose original creation time is unknown. */
+data class InventoryHolding(
+    val key: HoldingKey,
+    val quantity: Quantity,
+    val createdAtEpochMillis: Long? = null
+)
 
 data class OwnedPrinting(val card: Card, val printing: Printing, val holding: InventoryHolding)
 
@@ -165,6 +170,15 @@ interface EntryPreferencesRepository {
     suspend fun read(): EntryPreferences?
 
     suspend fun save(preferences: EntryPreferences)
+}
+
+enum class CollectionLayout { LIST, GRID }
+
+interface CollectionLayoutRepository {
+    /** Returns [CollectionLayout.LIST] until a layout has been saved. */
+    suspend fun read(): CollectionLayout
+
+    suspend fun save(layout: CollectionLayout)
 }
 
 /** Inventory use cases accepting raw entry quantities at the application boundary. */

@@ -3,6 +3,7 @@ package io.github.ptsinganos.pokeinventory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.EntryPoints
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayout
 import io.github.ptsinganos.pokeinventory.domain.Condition
 import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferences
@@ -30,6 +31,7 @@ class InventoryRestartTest {
         val entryPoint = EntryPoints.get(context, InventoryTestEntryPoint::class.java)
         val inventory = entryPoint.inventoryOperations()
         val preferences = entryPoint.preferencesRepository()
+        val layouts = entryPoint.layoutRepository()
         val pair = EntryPreferences(Language.JAPANESE, Condition.LP)
         val details =
             PrintingDetails("Restart Test", "1", pair.language, setOf(Variant.HOLO, Variant.PROMO))
@@ -48,10 +50,12 @@ class InventoryRestartTest {
             preferences.save(previousPair)
             assertEquals(previousPair, preferences.read())
             preferences.save(pair)
+            layouts.save(CollectionLayout.GRID)
         }
 
         val record = inventory.read().single { it.card.name == fixture }
         assertEquals(pair, preferences.read())
+        assertEquals(CollectionLayout.GRID, layouts.read())
         assertEquals(record.card.id, record.printing.cardId)
         assertEquals(record.printing.id, record.holding.key.printingId)
         assertEquals(pair.condition, record.holding.key.condition)

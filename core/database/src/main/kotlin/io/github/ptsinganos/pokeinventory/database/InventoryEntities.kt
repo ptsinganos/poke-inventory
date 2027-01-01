@@ -42,10 +42,18 @@ data class PrintingEntity(
         )
     ]
 )
-data class HoldingEntity(val printingId: String, val condition: String, val quantity: Int)
+data class HoldingEntity(
+    val printingId: String,
+    val condition: String,
+    val quantity: Int,
+    val createdAtEpochMillis: Long? = null
+)
 
 @Entity(tableName = "preferences")
 data class PreferencesEntity(@PrimaryKey val id: Int, val language: String, val condition: String)
+
+@Entity(tableName = "collection_layout")
+data class CollectionLayoutEntity(@PrimaryKey val id: Int, val layout: String)
 
 data class PrintingWithCard(
     @Embedded val printing: PrintingEntity,
