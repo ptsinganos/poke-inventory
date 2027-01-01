@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -160,6 +161,38 @@ class CollectionBrowsingJourneyTest {
         compose.activityRule.scenario.recreate()
         holdings.performScrollToIndex(0)
         compose.onNodeWithTag("collection-grid").assertIsSelected()
+    }
+
+    @Test
+    fun selectedSetRemainsVisibleAfterLastHoldingIsDeletedAndUndone() {
+        val selectedSet = "Sky $token"
+        runBlocking {
+            create(alpha, selectedSet, Language.ENGLISH, 1)
+            create(zeta, "Ocean $token", Language.ENGLISH, 1)
+        }
+        awaitText("Filters")
+        search(token)
+        click("Filters")
+        chooseFilter("Set: Any", selectedSet)
+        click("Done")
+        val delete = hasContentDescription("Delete $alpha, Near Mint (NM)")
+        scrollTo(delete)
+        compose.onNode(delete).performClick()
+        compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+
+        scrollTo(hasText("No holdings match your search and filters."))
+        holdings.performScrollToIndex(0)
+        click("Filters (1 active)")
+        click("Set: $selectedSet")
+        compose.onNodeWithText(selectedSet).assertIsSelected()
+        click(selectedSet)
+        click("Done")
+
+        val undo = hasContentDescription("Undo deletion of $alpha, Near Mint (NM)")
+        compose.onNode(undo).performClick()
+        scrollTo(hasText(alpha))
+        compose.onNodeWithText(alpha).assertIsDisplayed()
+        compose.onNodeWithText(zeta).assertDoesNotExist()
     }
 
     @Test

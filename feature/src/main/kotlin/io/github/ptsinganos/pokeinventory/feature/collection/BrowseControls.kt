@@ -110,7 +110,10 @@ internal fun BrowseControls(
         }
     }
     if (filtersOpen) {
-        FilterDialog(browse, holdings.sets, model) { filtersOpen = false }
+        // A deletion can remove the last owned holding in the selected set.
+        val sets = browse.set?.takeUnless { it in holdings.sets }
+            ?.let { holdings.sets + it } ?: holdings.sets
+        FilterDialog(browse, sets, model) { filtersOpen = false }
     }
 }
 

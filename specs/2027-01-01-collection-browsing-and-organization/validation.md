@@ -24,3 +24,5 @@
 ## Regression Testing
 
 - Verify offline manual creation, editing, confirmed deletion, Undo, and confirmed/canceled merge; preserve separate condition holdings and quantity correctness after restart (R1, R5).
+- Delete the last holding in the selected set while another set still has holdings. Verify the selected set remains visible and selectable in the picker during the no-results state, and Undo restores the holding under the same filter (R1, R3).
+- Run `InventoryRestartTest` in `write` and `read` stages with the same unique `restartFixture` on a disposable offline install. Force-stop the app between stages. The write stage selects Grid through the UI; the read stage launches the collection screen and checks Grid selection and both collection totals (R1, R5).
