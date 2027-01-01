@@ -50,3 +50,12 @@ Wi-Fi and mobile data off. Instrumentation APKs were installed and run using
   Compose tests rather than repeated end to end by hand. Spoken TalkBack
   announcements were not verified; the accessibility checks used Compose
   semantics and the device accessibility hierarchy.
+
+## Follow-up regression checks
+
+- `CollectionBrowsingJourneyTest`: **passed** (4 tests) on `emulator-5554`,
+  including deletion of the last holding in the selected set and Undo.
+- `InventoryRestartTest`: **passed** in both stages on `emulator-5554`,
+  with a force-stop between stages. Grid was selected through the UI and
+  remained selected after relaunch, with both collection totals intact.
+- Spoken TalkBack verification remains open. Phase 4 is not signed off.
