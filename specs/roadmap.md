@@ -132,6 +132,8 @@ the camera or catalogue API.
 
 ## Phase 4 --- Collection browsing and organization
 
+**Status:** Complete (2027-01-01). See the [validation results](2027-01-01-collection-browsing-and-organization/validation-results.md).
+
 **Objective:** Complete the V1 collection-management experience.
 
 ### Work
