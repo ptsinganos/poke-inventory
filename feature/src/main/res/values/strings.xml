@@ -6,6 +6,33 @@
     <string name="collection_edit_title">Edit holding</string>
     <string name="collection_empty">Your collection is empty.</string>
     <string name="collection_loading">Loading collection…</string>
+    <string name="collection_no_results">No holdings match your search and filters.</string>
+    <string name="collection_layout_failed">Could not save or load the collection layout.</string>
+    <string name="collection_search">Search name, set, or collector number</string>
+    <string name="collection_filters">Filters</string>
+    <string name="collection_active_filters">Filters (%1$d active)</string>
+    <string name="collection_any">Any</string>
+    <string name="collection_filter_value">%1$s: %2$s</string>
+    <string name="collection_done">Done</string>
+    <string name="collection_variant">Variant</string>
+    <string name="collection_sort_value">Sort: %1$s</string>
+    <string name="collection_sort_name">Name A–Z</string>
+    <string name="collection_sort_set">Set A–Z</string>
+    <string name="collection_sort_quantity">Highest quantity</string>
+    <string name="collection_sort_recent">Recently added</string>
+    <string name="collection_list_layout">List layout</string>
+    <string name="collection_grid_layout">Grid layout</string>
+    <string name="collection_clear_browse">Clear search and filters</string>
+    <string name="collection_image_unavailable">No image available</string>
+    <string name="collection_card_image">Card image for %1$s</string>
+    <plurals name="collection_unique_printings">
+        <item quantity="one">%1$d unique printing</item>
+        <item quantity="other">%1$d unique printings</item>
+    </plurals>
+    <plurals name="collection_physical_cards">
+        <item quantity="one">%1$d physical card</item>
+        <item quantity="other">%1$d physical cards</item>
+    </plurals>
     <string name="collection_read_failed">Could not load the collection.</string>
     <string name="collection_retry">Retry</string>
     <string name="collection_open_failed">Could not open the form. Try again.</string>

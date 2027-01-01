@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ptsinganos.pokeinventory.database.InventoryDatabase
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayout
 import io.github.ptsinganos.pokeinventory.domain.Condition
 import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferences
@@ -25,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -123,6 +125,10 @@ class RoomInventoryTest {
         val after = operations.read().associateBy { it.holding.key }
         assertEquals(before[lp], after[lp])
         assertEquals(before.getValue(nm).card, after.getValue(moved).card)
+        assertEquals(
+            before.getValue(nm).holding.createdAtEpochMillis,
+            after.getValue(moved).holding.createdAtEpochMillis
+        )
         assertEquals(newDetails, after.getValue(moved).printing.details)
         assertEquals(Verification.PENDING, after.getValue(moved).printing.verification)
 
@@ -163,6 +169,11 @@ class RoomInventoryTest {
         val source = saved(operations.create("Charizard", details, Condition.NM, 4))
         val destination = source.copy(condition = Condition.LP)
         saved(operations.addManual(destination, 2))
+        val createdAt = checkNotNull(
+            operations.read().single {
+                it.holding.key == destination
+            }.holding.createdAtEpochMillis
+        )
         val initial = quantities()
 
         val collision = operations.editIdentity(source, IdentityDestination.Existing(destination))
@@ -171,13 +182,17 @@ class RoomInventoryTest {
         assertEquals(6, unconfirmed.total.value)
         assertEquals(initial, quantities()) // Dismissing a read-only proposal needs no write.
 
-        saved(operations.setQuantity(destination, 3))
+        val edited = operations.setQuantity(destination, 3) as InventoryResult.Saved
+        assertEquals(createdAt, edited.holding.createdAtEpochMillis)
         assertEquals(InventoryResult.StaleMerge, operations.confirmMerge(unconfirmed))
         assertEquals(mapOf(source to 4, destination to 3), quantities())
 
         val fresh = preview(source, destination)
         assertEquals(7, fresh.total.value)
-        assertEquals(destination, saved(operations.confirmMerge(fresh)))
+        val merged = operations.confirmMerge(fresh) as InventoryResult.Saved
+        assertEquals(destination, merged.holding.key)
+        assertEquals(createdAt, merged.holding.createdAtEpochMillis)
+        assertEquals(createdAt, operations.read().single().holding.createdAtEpochMillis)
         assertEquals(mapOf(destination to 7), quantities())
     }
 
@@ -242,10 +257,13 @@ class RoomInventoryTest {
     @Test
     fun undoRestoresExactIdentityAndDoesNotReplaceAnOccupiedDestination() = runBlocking {
         val key = saved(operations.create("Charizard", details, Condition.NM, 4))
+        val holding = operations.read().single().holding
+        assertTrue(checkNotNull(holding.createdAtEpochMillis) > 0)
         val undo = DeletionUndo(RoomInventoryRepository(database)) { 0L }
         val original = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
         assertEquals(emptyMap<HoldingKey, Int>(), quantities())
         assertEquals(key, saved(undo.restore(original)))
+        assertEquals(holding, operations.read().single().holding)
         assertEquals(mapOf(key to 4), quantities())
 
         val occupied = (undo.delete(key) as DeletionUndo.Deletion.Offered).ticket
@@ -266,10 +284,15 @@ class RoomInventoryTest {
         try {
             val inventory = RoomInventoryRepository(first)
             val preferences = RoomEntryPreferencesRepository(first)
+            val layouts = RoomCollectionLayoutRepository(first)
+            assertNull(preferences.read())
+            assertEquals(CollectionLayout.LIST, layouts.read())
+            layouts.save(CollectionLayout.GRID)
             assertNull(preferences.read())
             val pair = EntryPreferences(Language.JAPANESE, Condition.DMG)
             preferences.save(EntryPreferences(Language.ENGLISH, Condition.NM))
             preferences.save(pair)
+            assertEquals(CollectionLayout.GRID, layouts.read())
             val useCases = InventoryOperations(inventory)
             val retained = saved(useCases.create("Charizard", details, Condition.NM, 3))
             val deleted = retained.copy(condition = Condition.LP)
@@ -290,6 +313,11 @@ class RoomInventoryTest {
                     Verification.PENDING,
                     inventoryReopened.read().single().printing.verification
                 )
+                assertEquals(pair, RoomEntryPreferencesRepository(reopened).read())
+                val reopenedLayouts = RoomCollectionLayoutRepository(reopened)
+                assertEquals(CollectionLayout.GRID, reopenedLayouts.read())
+                reopenedLayouts.save(CollectionLayout.LIST)
+                assertEquals(CollectionLayout.LIST, RoomCollectionLayoutRepository(reopened).read())
                 assertEquals(pair, RoomEntryPreferencesRepository(reopened).read())
             } finally {
                 reopened.close()

@@ -137,6 +137,7 @@ class ManualInventoryJourneyTest {
             )
         }
         clickInForm("Save printing and condition")
+        awaitText("Saved copies: 2 + 3. Resulting quantity: 5.")
         runBlocking {
             val destination = inventory.read().single {
                 it.card.name == name && it.holding.key.condition == Condition.LP
@@ -213,12 +214,12 @@ class ManualInventoryJourneyTest {
     private fun assertFixtureDisplays(text: String) {
         val row = hasTestTag("holding-row") and hasAnyDescendant(hasText(name))
         val value = hasText(text) and hasAnyAncestor(row)
-        compose.onNodeWithTag("holdings").performScrollToNode(value)
+        scrollToHolding(value)
         compose.onNode(value).assertIsDisplayed()
     }
 
     private fun clickRowAction(description: String) {
-        compose.onNodeWithTag("holdings").performScrollToNode(hasContentDescription(description))
+        scrollToHolding(hasContentDescription(description))
         compose.onNodeWithContentDescription(description).performClick()
     }
 
@@ -227,7 +228,18 @@ class ManualInventoryJourneyTest {
             compose.onAllNodes(hasText("Collection")).fetchSemanticsNodes().isNotEmpty() &&
                 runBlocking { bindings.inventoryOperations().read().any { it.card.name == name } }
         }
-        compose.onNodeWithTag("holdings").performScrollToNode(hasText(name))
+        scrollToHolding(hasText(name))
+    }
+
+    private fun scrollToHolding(target: androidx.compose.ui.test.SemanticsMatcher) {
+        compose.waitUntil(2_000) {
+            try {
+                compose.onNodeWithTag("holdings").performScrollToNode(target)
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
     }
 
     private fun fixtureQuantity(): Int = runBlocking {

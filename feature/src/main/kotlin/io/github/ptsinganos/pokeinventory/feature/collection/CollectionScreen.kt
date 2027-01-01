@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayout
 import io.github.ptsinganos.pokeinventory.domain.Condition
 import io.github.ptsinganos.pokeinventory.domain.Language
 import io.github.ptsinganos.pokeinventory.domain.OwnedPrinting
@@ -63,26 +69,49 @@ private fun HoldingsList(state: CollectionState, model: CollectionViewModel) {
             Text(stringResource(R.string.collection_add))
         }
         state.message?.let { Feedback(it) }
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = when (state.layout) {
+                CollectionLayout.LIST -> GridCells.Fixed(1)
+
+                CollectionLayout.GRID -> GridCells.Adaptive(
+                    152.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                )
+            },
             modifier = Modifier.weight(1f).testTag("holdings"),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             when (val holdings = state.holdings) {
-                Holdings.Loading -> item {
-                    CircularProgressIndicator()
-                    Text(stringResource(R.string.collection_loading))
+                Holdings.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        CircularProgressIndicator()
+                        Feedback(R.string.collection_loading)
+                    }
                 }
 
-                Holdings.Failed -> item {
-                    Feedback(R.string.collection_read_failed)
-                    TextButton(onClick = model::observe) {
-                        Text(stringResource(R.string.collection_retry))
+                Holdings.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Feedback(R.string.collection_read_failed)
+                        TextButton(onClick = model::observe) {
+                            Text(stringResource(R.string.collection_retry))
+                        }
                     }
                 }
 
                 is Holdings.Loaded -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        BrowseControls(state.layout, state.browse, holdings, model)
+                    }
                     if (holdings.rows.isEmpty()) {
-                        item { Text(stringResource(R.string.collection_empty)) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Feedback(
+                                if (holdings.uniquePrintings == 0) {
+                                    R.string.collection_empty
+                                } else {
+                                    R.string.collection_no_results
+                                }
+                            )
+                        }
                     }
                     items(holdings.rows, key = {
                         "${it.printing.id.value}:${it.holding.key.condition.name}"
@@ -125,6 +154,7 @@ private fun UndoRow(offer: UndoOffer, busy: Boolean, restore: () -> Unit) {
 private fun HoldingRow(row: OwnedPrinting, busy: Boolean, edit: () -> Unit, delete: () -> Unit) {
     Card(Modifier.fillMaxWidth().testTag("holding-row")) {
         Column(Modifier.padding(12.dp)) {
+            LocalPrintingImage(row.printing.id, row.card.name)
             HoldingSummary(row)
             val condition = row.holding.key.condition.label()
             val editLabel = stringResource(R.string.collection_edit_label, row.card.name, condition)

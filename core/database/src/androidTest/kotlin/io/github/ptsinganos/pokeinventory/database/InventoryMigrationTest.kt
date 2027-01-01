@@ -97,7 +97,14 @@ class InventoryMigrationTest {
             legacy.version = 1
         }
 
-        migrationHelper.runMigrationsAndValidate(DATABASE_NAME, 2, true, FIXTURE_MIGRATION).close()
+        val preferences = PreferencesEntity(1, "JAPANESE", "DMG")
+        migrationHelper.runMigrationsAndValidate(DATABASE_NAME, 2, true, FIXTURE_MIGRATION)
+            .use { versionTwo ->
+                versionTwo.execSQL(
+                    "INSERT INTO preferences VALUES (?, ?, ?)",
+                    arrayOf<Any>(preferences.id, preferences.language, preferences.condition)
+                )
+            }
         val database = Room.databaseBuilder(
             context,
             InventoryDatabase::class.java,
@@ -114,7 +121,8 @@ class InventoryMigrationTest {
                     ),
                     dao.ownedHoldings().toSet()
                 )
-                assertNull(dao.preferences())
+                assertEquals(preferences, dao.preferences())
+                assertNull(dao.collectionLayout())
             }
         } finally {
             database.close()

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayoutRepository
 import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.domain.InventoryOperations
@@ -26,11 +27,13 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var preferences: EntryPreferencesRepository
 
+    @Inject lateinit var layouts: CollectionLayoutRepository
+
     @Inject lateinit var deletionUndo: DeletionUndo
 
     private val collection: CollectionViewModel by viewModels {
         viewModelFactory {
-            initializer { CollectionViewModel(operations, preferences, deletionUndo) }
+            initializer { CollectionViewModel(operations, preferences, deletionUndo, layouts) }
         }
     }
 

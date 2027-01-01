@@ -2,6 +2,10 @@ package io.github.ptsinganos.pokeinventory.feature.collection
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ptsinganos.pokeinventory.domain.BrowseOptions
+import io.github.ptsinganos.pokeinventory.domain.CollectionBrowsing
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayout
+import io.github.ptsinganos.pokeinventory.domain.CollectionLayoutRepository
 import io.github.ptsinganos.pokeinventory.domain.Condition
 import io.github.ptsinganos.pokeinventory.domain.DeletionUndo
 import io.github.ptsinganos.pokeinventory.domain.EntryPreferencesRepository
@@ -16,16 +20,27 @@ import io.github.ptsinganos.pokeinventory.domain.OwnedPrinting
 import io.github.ptsinganos.pokeinventory.domain.PrintingDetails
 import io.github.ptsinganos.pokeinventory.domain.Variant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal sealed interface Holdings {
     data object Loading : Holdings
     data object Failed : Holdings
-    data class Loaded(val rows: List<OwnedPrinting>) : Holdings
+    data class Loaded(
+        val rows: List<OwnedPrinting>,
+        val sets: List<String>,
+        val uniquePrintings: Int,
+        val physicalCards: Long
+    ) : Holdings
 }
 
 internal sealed interface PrintingChoice {
@@ -60,6 +75,8 @@ internal data class UndoOffer(val row: OwnedPrinting, val ticket: DeletionUndo.T
 
 internal data class CollectionState(
     val holdings: Holdings = Holdings.Loading,
+    val layout: CollectionLayout = CollectionLayout.LIST,
+    val browse: BrowseOptions = BrowseOptions(),
     val editor: EntryForm? = null,
     val confirmation: Confirmation? = null,
     val offers: List<UndoOffer> = emptyList(),
@@ -70,14 +87,48 @@ internal data class CollectionState(
 class CollectionViewModel(
     private val operations: InventoryOperations,
     private val preferences: EntryPreferencesRepository,
-    private val undo: DeletionUndo
+    private val undo: DeletionUndo,
+    private val layouts: CollectionLayoutRepository
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(CollectionState())
     internal val state = mutableState.asStateFlow()
     private var observation: Job? = null
+    private val browseOptions = MutableStateFlow(BrowseOptions())
+    private val layoutWrites = Mutex()
+    private var layoutChanged = false
 
     init {
         observe()
+        viewModelScope.launch {
+            try {
+                val layout = layouts.read()
+                if (!layoutChanged) update { copy(layout = layout) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                update { copy(message = R.string.collection_layout_failed) }
+            }
+        }
+    }
+
+    internal fun changeBrowse(change: BrowseOptions.() -> BrowseOptions) {
+        val options = browseOptions.value.change()
+        update { copy(browse = options) }
+        browseOptions.value = options
+    }
+
+    internal fun setLayout(layout: CollectionLayout) {
+        layoutChanged = true
+        update { copy(layout = layout) }
+        viewModelScope.launch {
+            try {
+                layoutWrites.withLock { layouts.save(layout) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                update { copy(message = R.string.collection_layout_failed) }
+            }
+        }
     }
 
     internal fun observe() {
@@ -85,8 +136,18 @@ class CollectionViewModel(
         update { copy(holdings = Holdings.Loading) }
         observation = viewModelScope.launch {
             try {
-                operations.observe().collect { rows ->
-                    update { copy(holdings = Holdings.Loaded(rows)) }
+                operations.observe().map(::CollectionBrowsing).combine(browseOptions) {
+                        snapshot,
+                        options
+                    ->
+                    Holdings.Loaded(
+                        snapshot.results(options),
+                        snapshot.sets,
+                        snapshot.uniquePrintings,
+                        snapshot.physicalCards
+                    )
+                }.flowOn(Dispatchers.Default).collect { loaded ->
+                    update { copy(holdings = loaded) }
                 }
             } catch (error: CancellationException) {
                 throw error

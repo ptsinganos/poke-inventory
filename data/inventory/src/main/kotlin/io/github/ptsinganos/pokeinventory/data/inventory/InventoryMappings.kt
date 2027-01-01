@@ -21,11 +21,12 @@ import io.github.ptsinganos.pokeinventory.domain.Verification
 
 internal fun HoldingEntity.toDomain(): InventoryHolding = InventoryHolding(
     HoldingKey(PrintingId(printingId), Condition.valueOf(condition)),
-    Quantity(quantity)
+    Quantity(quantity),
+    createdAtEpochMillis
 )
 
 internal fun InventoryHolding.toEntity(): HoldingEntity =
-    HoldingEntity(key.printingId.value, key.condition.name, quantity.value)
+    HoldingEntity(key.printingId.value, key.condition.name, quantity.value, createdAtEpochMillis)
 
 internal fun Printing.toEntity(): PrintingEntity = PrintingEntity(
     id.value,
