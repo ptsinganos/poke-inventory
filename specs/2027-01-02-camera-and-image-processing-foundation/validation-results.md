@@ -34,4 +34,14 @@ On a Samsung Galaxy S23 (`SM-S911B`, Android 17 / API 37, build `CP2A.260605.016
 
 The operator confirmed that preview resumed after pressing Home and reopening the app, and restarted after returning to the collection and reopening scanning. The original build automatically captured the same unmoved card again on resume, failing R2. The fix preserves the auto-capture gate across camera-session restarts within the scanning destination. The regression unit test, debug build, lint and Spotless passed. On the patched build, the operator confirmed that the same card did not auto-capture again after resume and that removing and reinserting it restored automatic capture.
 
-Independent verification of capture counts, actual crop inspection from both cameras, remaining lifecycle and resource checks, TalkBack and large-font checks, permanent-denial and settings recovery, offline permission-denial regression, and latency profiling remain outstanding.
+On the Galaxy S23, the operator confirmed that permanently denying camera access showed **Open app settings**. With networking disabled and camera access denied, manual addition and deletion worked, and a scan attempt left holdings unchanged. Granting camera access via **Open app settings** started the rear preview on return without reopening scanning.
+
+On the Galaxy S23, no scanner text was clipped at the largest font size. TalkBack announced the empty-view retry message without moving accessibility focus.
+
+On the Galaxy S23, `adb shell dumpsys media.camera` showed PokeInventory as an active client of camera 0 while the scanner preview was live. After returning to the collection, the service recorded the app disconnecting and showed no active camera clients. This checks camera service ownership, not native memory cleanup.
+
+The three synthetic `CardPreprocessorTest` fixtures also passed on both physical devices. They do not verify crops from the physical cameras.
+
+On the Galaxy Note9, `adb shell dumpsys media.camera` showed PokeInventory holding camera 0 with the preview live. After pressing Home, the service recorded the app disconnecting and showed no active camera clients.
+
+Independent verification of capture counts, actual crop inspection from both cameras, native resource cleanup, and latency profiling remain outstanding.
