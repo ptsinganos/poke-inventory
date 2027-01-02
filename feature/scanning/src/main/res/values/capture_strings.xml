@@ -1,0 +1,9 @@
+<resources>
+    <string name="camera_starting">Starting rear camera…</string>
+    <string name="camera_setup">Hold the rear camera steady above one flat, unsleeved card. Keep the whole card visible against a contrasting, non-reflective background with diffuse light.</string>
+    <string name="camera_unavailable">The rear camera is unavailable. Try again or return to your collection.</string>
+    <string name="camera_retry_capture">No usable card image. Keep all four corners visible, avoid glare, and try again.</string>
+    <string name="camera_captured">Card image prepared. Remove the card to enable another automatic capture.</string>
+    <string name="camera_restart">Retry camera</string>
+    <string name="camera_capture">Capture card</string>
+</resources>

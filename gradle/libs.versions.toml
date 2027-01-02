@@ -16,9 +16,15 @@ coroutines = "1.9.0"
 androidxTest = "1.7.0"
 androidxTestJunit = "1.3.0"
 lifecycle = "2.10.0"
+camerax = "1.5.3"
+opencv = "4.12.0"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }

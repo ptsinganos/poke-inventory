@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -19,6 +24,7 @@ import io.github.ptsinganos.pokeinventory.domain.EntryPreferencesRepository
 import io.github.ptsinganos.pokeinventory.domain.InventoryOperations
 import io.github.ptsinganos.pokeinventory.feature.collection.CollectionRoute
 import io.github.ptsinganos.pokeinventory.feature.collection.CollectionViewModel
+import io.github.ptsinganos.pokeinventory.feature.scanning.ScanningRoute
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -43,7 +49,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                    CollectionRoute(collection)
+                    var scanning by rememberSaveable { mutableStateOf(false) }
+                    val stateHolder = rememberSaveableStateHolder()
+                    if (scanning) {
+                        ScanningRoute(
+                            onExit = { scanning = false },
+                            camera = { CameraContent() }
+                        )
+                    } else {
+                        stateHolder.SaveableStateProvider("collection") {
+                            CollectionRoute(collection, onScan = { scanning = true })
+                        }
+                    }
                 }
             }
         }

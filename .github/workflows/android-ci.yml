@@ -28,12 +28,13 @@ jobs:
           "$HOME/.local/bin/android" sdk install "platforms/android-$compile_sdk" build-tools/36.0.0
       - name: Assemble debug APK
         id: assemble
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :core:imaging:assembleDebugAndroidTest
       - name: Unit tests, lint, and formatting
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: >-
           ./gradlew --continue :domain:test :core:common:test :data:test
-          :feature:test :testing:test :app:testDebugUnitTest :app:lintDebug spotlessCheck
+          :feature:test :core:camera:test
+          :testing:test :app:testDebugUnitTest :app:lintDebug spotlessCheck
       - name: Upload debug APK
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         uses: actions/upload-artifact@v7
