@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                     if (scanning) {
                         ScanningRoute(
                             onExit = { scanning = false },
-                            camera = { CameraContent() }
+                            camera = { ScannerCameraContent() }
                         )
                     } else {
                         stateHolder.SaveableStateProvider("collection") {

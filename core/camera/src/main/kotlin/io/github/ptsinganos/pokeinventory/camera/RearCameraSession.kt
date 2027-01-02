@@ -42,6 +42,9 @@ fun interface FrameProcessor<T : Any> : AutoCloseable {
 
 enum class CameraStatus { STARTING, READY, UNAVAILABLE, RETRY_CAPTURE, CAPTURED }
 
+/** Metadata for a successful analysis frame, excluding camera delivery and UI rendering. */
+data class CaptureMeasurement(val manual: Boolean, val processingNanos: Long)
+
 /** Owns exactly one preview/analysis pair. Construct and close on the main thread. */
 class RearCameraSession<T : Any>(
     context: Context,
@@ -49,7 +52,7 @@ class RearCameraSession<T : Any>(
     previewView: View,
     private val processor: FrameProcessor<T>,
     private val onStatus: (CameraStatus) -> Unit,
-    private val onCaptured: (T) -> Unit,
+    private val onCaptured: (T, CaptureMeasurement) -> Unit,
     private val discard: (T) -> Unit,
     initiallyAutoArmed: Boolean,
     private val onAutoRearmed: () -> Unit
@@ -154,6 +157,7 @@ class RearCameraSession<T : Any>(
             val manual = coordinator.beginFrame()
             val timestamp = frame.imageInfo.timestamp / 1_000_000L
             try {
+                val started = System.nanoTime()
                 val crops = processor.process(
                     readLuma(frame),
                     frame.width,
@@ -173,7 +177,7 @@ class RearCameraSession<T : Any>(
                 }
                 if (crops != null) {
                     coordinator.captured()
-                    publish(CameraStatus.CAPTURED, crops)
+                    publishCapture(crops, CaptureMeasurement(manual, System.nanoTime() - started))
                 } else if (manual) {
                     publish(CameraStatus.RETRY_CAPTURE)
                 }
@@ -207,14 +211,22 @@ class RearCameraSession<T : Any>(
         return luma
     }
 
-    private fun publish(status: CameraStatus, crops: T? = null) {
+    private fun publish(status: CameraStatus) {
         main.execute {
             if (!closed) {
                 if (status == CameraStatus.UNAVAILABLE) ready = false
                 onStatus(status)
-                if (crops != null) onCaptured(crops)
-            } else if (crops != null) {
+            }
+        }
+    }
+
+    private fun publishCapture(crops: T, measurement: CaptureMeasurement) {
+        main.execute {
+            if (closed) {
                 discard(crops)
+            } else {
+                onStatus(CameraStatus.CAPTURED)
+                onCaptured(crops, measurement)
             }
         }
     }

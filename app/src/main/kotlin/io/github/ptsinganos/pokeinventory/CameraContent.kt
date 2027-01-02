@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.ptsinganos.pokeinventory.camera.CameraStatus
+import io.github.ptsinganos.pokeinventory.camera.CaptureMeasurement
 import io.github.ptsinganos.pokeinventory.camera.FramePoint
 import io.github.ptsinganos.pokeinventory.camera.FrameProcessor
 import io.github.ptsinganos.pokeinventory.camera.RearCameraSession
@@ -31,7 +32,10 @@ import io.github.ptsinganos.pokeinventory.imaging.CardCrops
 import io.github.ptsinganos.pokeinventory.imaging.CardPreprocessor
 
 @Composable
-internal fun CameraContent(onCaptured: (CardCrops) -> Unit = CardCrops::recycle) {
+internal fun CameraContent(
+    modifier: Modifier = Modifier,
+    onCaptured: (CardCrops, CaptureMeasurement) -> Unit = { crops, _ -> crops.recycle() }
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val captured by rememberUpdatedState(onCaptured)
@@ -73,9 +77,9 @@ internal fun CameraContent(onCaptured: (CardCrops) -> Unit = CardCrops::recycle)
                     CameraStatus.CAPTURED -> CaptureState.CAPTURED
                 }
             },
-            onCaptured = {
+            onCaptured = { crops, measurement ->
                 autoArmed = false
-                captured(it)
+                captured(crops, measurement)
             },
             discard = CardCrops::recycle,
             initiallyAutoArmed = autoArmed,
@@ -88,7 +92,7 @@ internal fun CameraContent(onCaptured: (CardCrops) -> Unit = CardCrops::recycle)
         }
     }
 
-    Column {
+    Column(modifier) {
         AndroidView(
             factory = { preview },
             modifier = Modifier.fillMaxWidth().weight(1f)

@@ -44,4 +44,10 @@ The three synthetic `CardPreprocessorTest` fixtures also passed on both physical
 
 On the Galaxy Note9, `adb shell dumpsys media.camera` showed PokeInventory holding camera 0 with the preview live. After pressing Home, the service recorded the app disconnecting and showed no active camera clients.
 
-Independent verification of capture counts, actual crop inspection from both cameras, native resource cleanup, and latency profiling remain outstanding.
+With the debug diagnostics harness on the Galaxy Note9, the operator observed one automatic capture and a separate increment of the manual counter after tapping **Capture card**. The displayed name and set/collector crops showed the expected regions. Successful-frame processing times were 20–30 ms; this excludes the stability wait, camera delivery, and UI rendering.
+
+On the Note9, neither counter changed after pressing Home and resuming with the same card in place. Removing and reinserting the card increased the automatic counter by exactly one and left the manual counter unchanged.
+
+On the Galaxy S23, the operator confirmed correct name and set/collector crops, one initial automatic capture, and a manual capture that incremented only the manual counter. The preview resumed with neither counter changing while the card remained in place. Removing and reinserting the card then added exactly one automatic capture and no manual captures. Successful-frame processing took about 10 ms.
+
+Native memory cleanup verification and end-to-end latency profiling are deferred. Neither was validated by the camera-release or frame-processing checks above.
