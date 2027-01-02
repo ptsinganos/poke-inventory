@@ -2,6 +2,7 @@
 <resources>
     <string name="collection_title">Collection</string>
     <string name="collection_add">Add holding</string>
+    <string name="collection_scan">Scan a card</string>
     <string name="collection_add_title">Add a holding</string>
     <string name="collection_edit_title">Edit holding</string>
     <string name="collection_empty">Your collection is empty.</string>

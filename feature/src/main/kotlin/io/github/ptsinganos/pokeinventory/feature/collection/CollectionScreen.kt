@@ -48,12 +48,12 @@ import io.github.ptsinganos.pokeinventory.domain.Variant
 import io.github.ptsinganos.pokeinventory.domain.Verification
 
 @Composable
-fun CollectionRoute(model: CollectionViewModel) {
+fun CollectionRoute(model: CollectionViewModel, onScan: (() -> Unit)? = null) {
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.expireUndoOffers() }
     val editor = state.editor
     if (editor == null) {
-        HoldingsList(state, model)
+        HoldingsList(state, model, onScan)
     } else {
         BackHandler { model.closeEditor() }
         HoldingEditor(editor, state, model)
@@ -62,11 +62,20 @@ fun CollectionRoute(model: CollectionViewModel) {
 }
 
 @Composable
-private fun HoldingsList(state: CollectionState, model: CollectionViewModel) {
+private fun HoldingsList(
+    state: CollectionState,
+    model: CollectionViewModel,
+    onScan: (() -> Unit)?
+) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         SectionTitle(R.string.collection_title)
         Button(onClick = model::create, enabled = !state.busy) {
             Text(stringResource(R.string.collection_add))
+        }
+        if (onScan != null) {
+            TextButton(onClick = onScan, enabled = !state.busy) {
+                Text(stringResource(R.string.collection_scan))
+            }
         }
         state.message?.let { Feedback(it) }
         LazyVerticalGrid(

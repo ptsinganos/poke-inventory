@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanning_title">Scan a card</string>
+    <string name="scanning_back">Back to collection</string>
+    <string name="scanning_permission_explanation">Scanning uses the rear camera to capture your card. You can still add holdings manually without camera access.</string>
+    <string name="scanning_permission_denied">Camera access was denied. Allow camera access to scan a card, or return to the collection to add a holding manually.</string>
+    <string name="scanning_permission_settings_explanation">To scan a card, open Android settings for PokeInventory and allow Camera under Permissions. You can still add holdings manually.</string>
+    <string name="scanning_allow_camera">Allow camera access</string>
+    <string name="scanning_open_settings">Open app settings</string>
+</resources>

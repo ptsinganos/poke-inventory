@@ -165,6 +165,8 @@ the camera or catalogue API.
 
 ## Phase 5 --- Camera and image-processing foundation
 
+**Status:** Complete (2027-01-02). See the [validation results](2027-01-02-camera-and-image-processing-foundation/validation-results.md). Native memory cleanup verification and end-to-end latency profiling are deferred.
+
 **Objective:** Establish a reliable on-device capture pipeline for the
 fixed, unsleeved-card setup.
 

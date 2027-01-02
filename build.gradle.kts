@@ -11,11 +11,17 @@ plugins {
 
 spotless {
     kotlin {
-        target("*/src/**/*.kt", "core/*/src/**/*.kt", "data/*/src/**/*.kt")
+        target("*/src/**/*.kt", "core/*/src/**/*.kt", "data/*/src/**/*.kt", "feature/*/src/**/*.kt")
         ktlint(libs.versions.ktlint.get())
     }
     kotlinGradle {
-        target("*.gradle.kts", "*/*.gradle.kts", "core/*/*.gradle.kts", "data/*/*.gradle.kts")
+        target(
+            "*.gradle.kts",
+            "*/*.gradle.kts",
+            "core/*/*.gradle.kts",
+            "data/*/*.gradle.kts",
+            "feature/*/*.gradle.kts"
+        )
         ktlint(libs.versions.ktlint.get())
     }
 }

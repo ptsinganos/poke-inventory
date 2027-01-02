@@ -20,7 +20,10 @@ include(
     ":domain",
     ":core:common",
     ":core:database",
+    ":core:camera",
+    ":core:imaging",
     ":data:inventory",
     ":feature",
+    ":feature:scanning",
     ":testing"
 )
